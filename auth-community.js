@@ -115,3 +115,11 @@ function addPlansButton() {
   }
 }
 addPlansButton();
+
+// Abas de baixo numa linha só, deslizando para o lado se não couber.
+(function fixTabs() {
+  const style = document.createElement("style");
+  style.textContent = "#tabs{display:flex;flex-wrap:nowrap;overflow-x:auto}" +
+    "#tabs button{flex:1 0 auto;padding:10px 8px;font-size:13px;white-space:nowrap}";
+  document.head.appendChild(style);
+})();
