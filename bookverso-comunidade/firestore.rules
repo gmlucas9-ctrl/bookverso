@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Regras de segurança do Firestore — BOOKVERSO
+// Cole este conteúdo em: console do Firebase > Firestore Database
+// > aba "Regras" (Rules) > Publicar.
+//
+// - posts/ (comunidade): qualquer pessoa pode LER; só usuário
+//   logado pode criar, e só nos próprios posts pode editar/apagar.
+// - users/{uid}/** (leituras de cada leitor): só o próprio dono,
+//   logado, pode ler e escrever.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /posts/{postId} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if request.auth != null
+                    && resource.data.uid == request.auth.uid;
+    }
+
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null
+                         && request.auth.uid == uid;
+    }
+  }
+}
