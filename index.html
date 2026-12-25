@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BOOKVERSO</title>
+<link rel="icon" href="icon.jpg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#171208">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <button id="menu-btn" aria-label="Abrir menu" aria-expanded="false">&#9776;</button>
+  <img src="icon.jpg" alt="BOOKVERSO" class="logo">
+  <div class="header-text"><h1>BOOKVERSO</h1><p>Minha estante · leituras e comunidade</p></div>
+  <button id="user-chip" class="user-chip" title="Minha conta">Entrar</button>
+</header>
+
+<div id="drawer-overlay" hidden></div>
+<aside id="drawer" aria-label="Menu do BOOKVERSO" aria-hidden="true">
+  <div class="drawer-head">
+    <img src="icon.jpg" alt="" class="logo small">
+    <div><strong>BOOKVERSO</strong><div class="muted" id="drawer-user">Visitante</div></div>
+    <button id="drawer-close" aria-label="Fechar menu">&times;</button>
+  </div>
+  <nav class="drawer-nav">
+    <button data-view="inicio">Início</button>
+    <button data-view="estante">Estante</button>
+    <button data-view="plano">Plano 2027</button>
+    <button data-view="historico">Histórico</button>
+    <button data-view="estantes">Estantes por ano</button>
+    <button data-view="comunidade">Comunidade</button>
+    <button data-view="conta">Minhas leituras (conta)</button>
+  </nav>
+  <button id="drawer-auth" class="btn-gold">Entrar com Google</button>
+  <p class="muted drawer-note">Entre com sua conta Google para registrar suas leituras e compartilhar experiências com outros leitores.</p>
+</aside>
+
+<main id="app"></main>
+<nav id="tabs">
+  <button data-view="inicio" class="active">Início</button>
+  <button data-view="estante">Estante</button>
+  <button data-view="plano">Plano 2027</button>
+  <button data-view="historico">Histórico</button>
+  <button data-view="estantes">Estantes</button>
+  <button data-view="comunidade">Comunidade</button>
+</nav>
+<script src="app.js"></script>
+<script type="module" src="auth-community.js"></script>
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+let deferredPrompt;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e;
+  const b = document.createElement("button"); b.textContent = "Instalar o BOOKVERSO";
+  b.style.cssText = "position:fixed;right:16px;bottom:88px;padding:13px 18px;border:0;border-radius:99px;background:#d9a441;color:#171208;font-weight:700;font-size:15px;z-index:30";
+  b.onclick = async () => { b.remove(); deferredPrompt.prompt(); };
+  document.body.appendChild(b); });
+</script>
+</body>
+</html>
