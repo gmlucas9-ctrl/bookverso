@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publicar o Bookverso no GitHub Pages</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c172c;color:#edf2fa;font:16px/1.65 system-ui,sans-serif}main{max-width:840px;margin:0 auto;padding:38px 24px}header{display:flex;gap:12px;align-items:center;font:600 27px Georgia,serif}h1,h2{font:500 38px/1.2 Georgia,serif}h2{font-size:27px;margin-top:34px}h3{font-size:17px}b,strong,code,a{color:#ffda93}li+li{margin-top:10px}li{padding-left:4px}ol,ul{padding-left:22px}aside,details{background:#182b47;border:1px solid #cadcff35;border-radius:16px;padding:18px 22px;margin-top:18px}summary{cursor:pointer}p{margin:10px 0}code{font-size:.94em;overflow-wrap:anywhere}textarea{border:1px solid #d4deef60;border-radius:8px;display:block;background:#081325;color:#f3f6fa;padding:14px;width:100%;height:270px;font:13px/1.5 monospace}button{font:inherit;font-weight:600;background:#ffda93;color:#142238;border:0;border-radius:10px;padding:9px 16px;margin-top:14px;cursor:pointer}a{overflow-wrap:anywhere}footer{margin-top:36px;padding-top:16px;border-top:1px solid #cedfff38;font-size:14px}h1{margin:26px 0 15px}small{color:#bfcde6}@media print{body{color:#111;background:white}a,strong,b,code{color:#32240b}aside,details{background:white;border-color:#333}button{display:none}}
+</style></head>
+<body><main>
+<header><svg viewBox="0 0 64 64" width="44" height="44" xmlns="http://www.w3.org/2000/svg">
+<g fill="#ffd282">
+<path d="M32 1c1.8 9.8 3 11.5 11 13-8 1.5-9.2 3.2-11 13-1.8-9.8-3-11.5-11-13C29 12.5 30.2 10.8 32 1ZM15 12l1.6 4.4L21 18l-4.4 1.6L15 24l-1.6-4.4L9 18l4.4-1.6ZM49 7l1.3 3.7L54 12l-3.7 1.3L49 17l-1.3-3.7L44 12l3.7-1.3Z"/>
+<path d="M31 56C25 48 18 44 10 42V26c7 1 16 6 21 13ZM33 56c6-8 13-12 21-14V26c-7 1-16 6-21 13Z"/>
+<path d="M2 32h4v14c9 1 17 6 23 12-9-5-18-7-27-7Zm60 0h-4v14c-9 1-17 6-23 12 9-5 18-7 27-7Z"/>
+</g><path fill="none" stroke="#ffd282" stroke-linecap="round" stroke-width="2" d="M21 23l7 8m15-9-7 9"/></svg>
+ Bookverso</header>
+<h1>Publicar no seu segundo GitHub</h1>
+<p>Use um repositório novo para evitar que arquivos antigos da biblioteca fiquem acessíveis. O pacote de publicação já está compilado. Você só precisa do navegador no outro computador.</p>
+<aside><strong>O que pode ir para o GitHub</strong><p>Envie somente os arquivos extraídos de <code>Bookverso-GitHub-Pages.zip</code>. Guarde o kit completo e a pasta <code>PRIVADO</code> fora do repositório. O JSON contém suas anotações.</p></aside>
+<h2>1. Prepare a conta e o banco</h2>
+<p>O Bookverso usa a configuração web do Firebase que já estava no projeto. A estante local funciona mesmo sem ativar os recursos de conta e comunidade.</p>
+<ol>
+<li>Abra o <a href="https://console.firebase.google.com/">console do Firebase</a> com uma conta que administre o projeto identificado por <code>projectId</code> em <code>firebase-config.js</code>.</li>
+<li>Em <b>Authentication → Sign-in method</b>, confira se Google e E-mail/senha estão ativos. Em <b>Authentication → Settings → Authorized domains</b>, adicione <code>SEU-USUARIO.github.io</code>, usando o nome da segunda conta do GitHub, sem protocolo ou nome do repositório.</li>
+<li>Abra <b>Firestore Database → Regras</b>. Guarde uma cópia das regras atuais. Se o projeto atender somente ao Bookverso, publique o conteúdo de <code>Fontes/firestore.rules</code>, disponível também abaixo. Se o banco atender outros aplicativos, integre as regras sem remover as permissões necessárias aos outros serviços.</li>
+</ol>
+<details><summary><b>Abrir as regras do Firestore para copiar</b></summary><p>As novas regras exigem os campos da versão 4 nas gravações. Atualize também qualquer instalação antiga que use o mesmo banco antes de continuar gravando.</p>
+<textarea readonly aria-label="Regras do Firestore" id="rules">rules_version = &#39;2&#39;;
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function mine(owner) {
+   return request.auth != null &amp;&amp; request.auth.uid == owner;
+  }
+  function text(s,n) {return s is string &amp;&amp; s.size() &lt;= n;}
+  function present(s,n) {return text(s,n) &amp;&amp; s.matches(&#39;(?s).*\\S.*&#39;);}
+  function date(d) {return d == null || (d is string &amp;&amp; d.matches(&#39;[0-9]{4}-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])&#39;));}
+  function rating(r) {return r == null || (r is int &amp;&amp; r &gt;= 1 &amp;&amp; r &lt;= 5);}
+  function validBook(b) {
+   return b.keys().hasOnly([&#39;title&#39;,&#39;author&#39;,&#39;status&#39;,&#39;currentPage&#39;,&#39;totalPages&#39;,&#39;startedAt&#39;,&#39;finishedAt&#39;,&#39;finishedYear&#39;,&#39;notes&#39;,&#39;rating&#39;,&#39;shelf&#39;,&#39;genre&#39;,&#39;progressPercent&#39;,&#39;instagramDate&#39;,&#39;instagramStatus&#39;,&#39;youtubeDate&#39;,&#39;youtubeStatus&#39;,&#39;createdAt&#39;,&#39;updatedAt&#39;,&#39;originalCreatedAt&#39;,&#39;originalUpdatedAt&#39;])
+    &amp;&amp; present(b.title,240) &amp;&amp; text(b.author,200)
+    &amp;&amp; b.status in [&#39;lendo&#39;,&#39;quero-ler&#39;,&#39;lido&#39;,&#39;pausado&#39;]
+    &amp;&amp; b.currentPage is int &amp;&amp; b.currentPage &gt;= 0 &amp;&amp; b.currentPage &lt;= 1000000
+    &amp;&amp; (b.totalPages == null || (b.totalPages is int &amp;&amp; b.totalPages &gt;= 1 &amp;&amp; b.totalPages &lt;= 1000000 &amp;&amp; b.currentPage &lt;= b.totalPages))
+    &amp;&amp; rating(b.rating) &amp;&amp; text(b.notes,5000) &amp;&amp; text(b.shelf,80) &amp;&amp; text(b.genre,80)
+    &amp;&amp; date(b.startedAt) &amp;&amp; date(b.finishedAt)
+    &amp;&amp; (b.finishedAt==null || (b.status==&#39;lido&#39; &amp;&amp; (b.startedAt==null || b.startedAt &lt;= b.finishedAt)))
+    &amp;&amp; (b.finishedYear == null || (b.status==&#39;lido&#39; &amp;&amp; b.finishedYear is int &amp;&amp; b.finishedYear &gt;= 1000 &amp;&amp; b.finishedYear &lt;= 9999))
+    &amp;&amp; (b.progressPercent == null || (b.progressPercent is int &amp;&amp; b.progressPercent &gt;= 0 &amp;&amp; b.progressPercent &lt;= 100))
+    &amp;&amp; (b.get(&#39;instagramDate&#39;,null)==null || text(b.instagramDate,100))
+    &amp;&amp; (b.get(&#39;youtubeDate&#39;,null)==null || text(b.youtubeDate,100))
+    &amp;&amp; text(b.get(&#39;instagramStatus&#39;,&#39;&#39;),100) &amp;&amp; text(b.get(&#39;youtubeStatus&#39;,&#39;&#39;),100)
+    &amp;&amp; text(b.originalCreatedAt,40) &amp;&amp; text(b.originalUpdatedAt,40)
+    &amp;&amp; b.updatedAt == request.time;
+  }
+  match /users/{owner}/books/{id} {
+   allow read,delete: if mine(owner);
+   allow create: if mine(owner) &amp;&amp; validBook(request.resource.data) &amp;&amp; request.resource.data.createdAt == request.time;
+   allow update: if mine(owner) &amp;&amp; validBook(request.resource.data) &amp;&amp; request.resource.data.createdAt == resource.data.createdAt;
+  }
+  match /users/{owner}/settings/library {
+   allow read,delete: if mine(owner);
+   allow create, update: if mine(owner)
+    &amp;&amp; request.resource.data.keys().hasOnly([&#39;revision&#39;,&#39;plans&#39;,&#39;updatedAt&#39;])
+    &amp;&amp; text(request.resource.data.plans,500000) &amp;&amp; present(request.resource.data.revision,64)
+    &amp;&amp; request.resource.data.updatedAt==request.time;
+  }
+  function validPost(p){
+   return p.keys().hasOnly([&#39;uid&#39;,&#39;name&#39;,&#39;photo&#39;,&#39;type&#39;,&#39;title&#39;,&#39;author&#39;,&#39;bookTitle&#39;,&#39;bookAuthor&#39;,&#39;rating&#39;,&#39;image&#39;,&#39;text&#39;,&#39;createdAt&#39;])
+    &amp;&amp; mine(p.uid) &amp;&amp; present(p.name,80)
+    &amp;&amp; text(p.photo,1000) &amp;&amp; (p.photo==&#39;&#39; || p.photo.matches(&#39;https://[A-Za-z0-9.-]+/.*&#39;))
+    &amp;&amp; present(p.text,2000) &amp;&amp; rating(p.rating)
+    &amp;&amp; text(p.image,350000) &amp;&amp; (p.image==&#39;&#39; || p.image.matches(&#39;data:image/jpeg;base64,[a-zA-Z0-9+/=]+&#39;))
+    &amp;&amp; p.createdAt == request.time
+    &amp;&amp; ((p.type == &#39;resenha&#39; &amp;&amp; present(p.bookTitle,240) &amp;&amp; text(p.bookAuthor,200) &amp;&amp; !p.keys().hasAny([&#39;title&#39;,&#39;author&#39;]))
+     || (p.type == &#39;recomendacao&#39; &amp;&amp; present(p.title,240) &amp;&amp; text(p.author,200) &amp;&amp; !p.keys().hasAny([&#39;bookTitle&#39;,&#39;bookAuthor&#39;])));
+  }
+  match /posts/{id} {
+   allow read: if true;
+   allow create: if request.auth!=null &amp;&amp; validPost(request.resource.data);
+   allow delete: if mine(resource.data.uid);
+  }
+ }
+}
+</textarea>
+<button type="button" id="copy">Copiar regras</button> <small id="result" role="status"></small></details>
+<h2>2. Coloque o site no ar</h2>
+<ol>
+<li>Entre na conta secundária e <a href="https://github.com/new">crie um repositório</a> chamado <code>bookverso</code>. No plano gratuito, escolha um repositório público para usar o Pages. Pode iniciar com um README.</li>
+<li>Extraia <code>Bookverso-GitHub-Pages.zip</code>. No repositório, use <b>Add file → Upload files</b>. Arraste o conteúdo extraído, incluindo a pasta <code>assets</code>. Confira que <code>index.html</code> está na raiz, ao lado de <code>app.js</code> e <code>styles.css</code>. Confirme em <b>Commit changes</b> na branch <code>main</code>.</li>
+<li>Abra <b>Settings → Pages</b>. Em <b>Build and deployment</b>, selecione <b>Deploy from a branch</b>, a branch <code>main</code> e a pasta <code>/(root)</code>. Salve e aguarde o GitHub concluir a implantação.</li>
+<li>Use o botão <b>Visit site</b> ou acesse <code>https://SEU-USUARIO.github.io/bookverso/</code>. Se usar outro nome de repositório, troque a última parte do endereço.</li>
+</ol>
+<h2>3. Leve sua estante para o site</h2>
+<ol>
+<li>Para usar vários dispositivos, entre primeiro no Bookverso. Confira em <b>Estante</b> se aparece <b>Estante da conta</b>. Se preferir só o navegador, mantenha o modo <b>Neste navegador</b>. Qualquer pessoa que use o mesmo perfil de navegador poderá acessar os dados locais.</li>
+<li>Clique em <b>Importar</b>, selecione <code>PRIVADO/Bookverso-acervo-PRIVADO.json</code> e confirme o destino. Em uma estante vazia, a prévia indica 349 livros e um plano.</li>
+<li>Confira em <b>Início</b> os 314 livros lidos, 5 em andamento e 30 em Quero ler. Em <b>Planos</b>, confira os 35 livros de 2027. Após editar um livro, recarregue a página para confirmar o salvamento.</li>
+</ol>
+<aside><strong>Sobre o backup</strong><p>O JSON entregue corresponde ao arquivo do ZIP original. Caso haja alterações posteriores só no navegador antigo, preserve uma cópia delas antes de substituir a instalação. A importação mantém os livros já existentes com o mesmo identificador, título e autor. Para gerar uma nova cópia, abra <b>Dados e conta → Exportar cópia em JSON</b>.</p></aside>
+<h2>Se algo não funcionar</h2>
+<ul>
+<li><b>Página 404</b> — verifique se o arquivo <code>index.html</code> ficou na raiz e se a implantação em <b>Actions</b> terminou.</li>
+<li><b>Login do Google bloqueado</b> — confira o domínio autorizado, o provedor Google e a permissão para pop-ups. Se houver restrições de origem na chave web, confira também o endereço do novo Pages.</li>
+<li><b>Acesso negado no Firestore</b> — confirme o projeto e a publicação das regras. A opção de manter a estante no navegador continua disponível. Evite liberar leitura ou escrita geral no banco.</li>
+<li><b>O site antigo ainda mostra dados pessoais</b> — a entrega não altera outros repositórios. Confira se há cópias de <code>data/books.json</code> em implantações anteriores e no histórico de versões.</li>
+</ul>
+<footer>Consulte a <a href="https://docs.github.com/pt/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site">configuração do GitHub Pages</a>, o <a href="https://firebase.google.com/docs/auth/web/google-signin?hl=pt-br">login Google</a> e as <a href="https://firebase.google.com/docs/firestore/security/get-started?hl=pt-br">regras do Firestore</a> nas respectivas documentações oficiais.</footer>
+</main>
+<script>document.getElementById('copy').onclick=async()=>{const t=document.getElementById('rules'),r=document.getElementById('result');t.focus();t.select();try{await navigator.clipboard.writeText(t.value);r.textContent='Regras copiadas.'}catch{r.textContent='Texto selecionado. Use Ctrl+C para copiar.'}}</script></body></html>

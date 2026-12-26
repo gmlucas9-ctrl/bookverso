@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function mine(owner) {
+   return request.auth != null && request.auth.uid == owner;
+  }
+  function text(s,n) {return s is string && s.size() <= n;}
+  function present(s,n) {return text(s,n) && s.matches('(?s).*\\S.*');}
+  function date(d) {return d == null || (d is string && d.matches('[0-9]{4}-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])'));}
+  function rating(r) {return r == null || (r is int && r >= 1 && r <= 5);}
+  function validBook(b) {
+   return b.keys().hasOnly(['title','author','status','currentPage','totalPages','startedAt','finishedAt','finishedYear','notes','rating','shelf','genre','progressPercent','instagramDate','instagramStatus','youtubeDate','youtubeStatus','createdAt','updatedAt','originalCreatedAt','originalUpdatedAt'])
+    && present(b.title,240) && text(b.author,200)
+    && b.status in ['lendo','quero-ler','lido','pausado']
+    && b.currentPage is int && b.currentPage >= 0 && b.currentPage <= 1000000
+    && (b.totalPages == null || (b.totalPages is int && b.totalPages >= 1 && b.totalPages <= 1000000 && b.currentPage <= b.totalPages))
+    && rating(b.rating) && text(b.notes,5000) && text(b.shelf,80) && text(b.genre,80)
+    && date(b.startedAt) && date(b.finishedAt)
+    && (b.finishedAt==null || (b.status=='lido' && (b.startedAt==null || b.startedAt <= b.finishedAt)))
+    && (b.finishedYear == null || (b.status=='lido' && b.finishedYear is int && b.finishedYear >= 1000 && b.finishedYear <= 9999))
+    && (b.progressPercent == null || (b.progressPercent is int && b.progressPercent >= 0 && b.progressPercent <= 100))
+    && (b.get('instagramDate',null)==null || text(b.instagramDate,100))
+    && (b.get('youtubeDate',null)==null || text(b.youtubeDate,100))
+    && text(b.get('instagramStatus',''),100) && text(b.get('youtubeStatus',''),100)
+    && text(b.originalCreatedAt,40) && text(b.originalUpdatedAt,40)
+    && b.updatedAt == request.time;
+  }
+  match /users/{owner}/books/{id} {
+   allow read,delete: if mine(owner);
+   allow create: if mine(owner) && validBook(request.resource.data) && request.resource.data.createdAt == request.time;
+   allow update: if mine(owner) && validBook(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt;
+  }
+  match /users/{owner}/settings/library {
+   allow read,delete: if mine(owner);
+   allow create, update: if mine(owner)
+    && request.resource.data.keys().hasOnly(['revision','plans','updatedAt'])
+    && text(request.resource.data.plans,500000) && present(request.resource.data.revision,64)
+    && request.resource.data.updatedAt==request.time;
+  }
+  function validPost(p){
+   return p.keys().hasOnly(['uid','name','photo','type','title','author','bookTitle','bookAuthor','rating','image','text','createdAt'])
+    && mine(p.uid) && present(p.name,80)
+    && text(p.photo,1000) && (p.photo=='' || p.photo.matches('https://[A-Za-z0-9.-]+/.*'))
+    && present(p.text,2000) && rating(p.rating)
+    && text(p.image,350000) && (p.image=='' || p.image.matches('data:image/jpeg;base64,[a-zA-Z0-9+/=]+'))
+    && p.createdAt == request.time
+    && ((p.type == 'resenha' && present(p.bookTitle,240) && text(p.bookAuthor,200) && !p.keys().hasAny(['title','author']))
+     || (p.type == 'recomendacao' && present(p.title,240) && text(p.author,200) && !p.keys().hasAny(['bookTitle','bookAuthor'])));
+  }
+  match /posts/{id} {
+   allow read: if true;
+   allow create: if request.auth!=null && validPost(request.resource.data);
+   allow delete: if mine(resource.data.uid);
+  }
+ }
+}
