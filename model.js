@@ -191,29 +191,69 @@ export function readLibrary(input, legacyPlans = [], extras = {}) {
   return { books, plans };
 }
 export const serialize = (lib) => JSON.stringify({ version: 4, books: lib.books, plans: lib.plans });
+// O destino é uma proteção contra enganos na importação. O Firestore autoriza pelo UID.
+export function importForAccount(input, user) {
+  if (input?.bookversoRecovery !== undefined) {
+    check(input.bookversoRecovery === 1, "Versão de recuperação não reconhecida.");
+    check(
+      user?.uid && user.email,
+      "Este arquivo é privado. Entre na sua conta e escolha Estante da conta antes de importar.",
+    );
+    const destination = field(input.destination, 254, true).toLowerCase();
+    check(
+      user.email.trim().toLowerCase() === destination,
+      "A conta aberta não corresponde ao destino do backup. Troque de conta e tente de novo.",
+    );
+    return readLibrary(input.library);
+  }
+  return readLibrary(input);
+}
+
+// Uma leitura pode ter um ID numérico no arquivo antigo e outro ID no Firestore.
+// Reserve primeiro os vínculos diretos para preservar as releituras no mesmo ano.
+const bookKey = (b) => JSON.stringify([normalize(b.title), normalize(b.author)]);
+const readingKey = (b) => JSON.stringify([bookKey(b), b.finishedAt || yearOf(b) || ""]);
 export function mergeLibrary(current, incoming) {
   const books = [...current.books],
     plans = [...current.plans];
   const seen = new Map(books.map((b) => [b.id, b]));
-  const references = new Map();
-  for (const b of incoming.books) {
-    const prior = seen.get(b.id);
-    if (
-      prior &&
-      normalize(prior.title) === normalize(b.title) &&
-      normalize(prior.author) === normalize(b.author)
-    )
-      continue;
-    const book = prior ? { ...b, id: uid() } : b;
-    books.push(book);
-    references.set(b.id, book.id);
+  const references = new Map(),
+    used = new Set(),
+    matchesByReading = new Map();
+  for (const book of incoming.books) {
+    const prior = seen.get(book.id);
+    if (prior && bookKey(prior) === bookKey(book)) {
+      references.set(book.id, prior.id);
+      used.add(prior.id);
+    }
   }
-  for (const p of incoming.plans) {
-    if (plans.some((x) => x.id === p.id)) continue;
-    plans.push({
-      ...p,
-      items: p.items.map((i) => ({ ...i, bookId: references.get(i.bookId) ?? i.bookId })),
-    });
+  for (const prior of current.books) {
+    if (used.has(prior.id) || !prior.author) continue;
+    const key = readingKey(prior);
+    if (!matchesByReading.has(key)) matchesByReading.set(key, []);
+    matchesByReading.get(key).push(prior.id);
+  }
+  for (const incomingBook of incoming.books) {
+    if (references.has(incomingBook.id)) continue;
+    const match = matchesByReading.get(readingKey(incomingBook))?.pop();
+    if (match) {
+      references.set(incomingBook.id, match);
+      continue;
+    }
+    const book = seen.has(incomingBook.id) ? { ...incomingBook, id: uid() } : incomingBook;
+    seen.set(book.id, book);
+    books.push(book);
+    references.set(incomingBook.id, book.id);
+  }
+  for (const plan of incoming.plans) {
+    const index = plans.findIndex((p) => p.id === plan.id);
+    const base = index < 0 ? { ...plan, items: [] } : plans[index];
+    const planned = new Set(base.items.map((i) => i.bookId));
+    const additions = plan.items
+      .map((i) => ({ ...i, bookId: references.get(i.bookId) }))
+      .filter((i) => !planned.has(i.bookId));
+    if (index < 0) plans.push({ ...base, items: additions });
+    else if (additions.length) plans[index] = { ...base, items: [...base.items, ...additions] };
   }
   return { books, plans };
 }

@@ -62,8 +62,15 @@ const account = (user) => {
 const asDate = (v) => v?.toDate?.().toISOString() || (typeof v === "string" ? v : null);
 export async function fetchLibrary(user) {
   const { meta, books } = account(user);
+  // Não misture a revisão de uma sessão com as leituras de outra.
   const head = await fb.getDocFromServer(meta);
   const docs = await fb.getDocsFromServer(books);
+  account(user);
+  const after = await fb.getDocFromServer(meta);
+  check(
+    (head.data()?.revision ?? null) === (after.data()?.revision ?? null),
+    "A estante mudou durante a leitura. Tente novamente para abrir a versão mais recente.",
+  );
   const rows = docs.docs
     .map((doc) => {
       const b = doc.data();
@@ -109,6 +116,7 @@ export async function saveLibrary(user, old, next, revision) {
   );
   const newRevision = uid();
   await fb.runTransaction(db, async (tx) => {
+    account(user);
     const head = await tx.get(meta);
     check(
       (head.data()?.revision || null) === revision,

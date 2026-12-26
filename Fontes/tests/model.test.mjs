@@ -66,3 +66,43 @@ test("armazenamento isolado por endereço e proteção contra sobrescrita", () =
   assert.throws(() => b.write(m.empty()));
   assert.equal(b.read().books.length, 1);
 });
+
+test("a recuperação direcionada exige a conta indicada e rejeita modo local e outro e-mail", () => {
+  const target = { uid: "a", email: "leitor@example.org" };
+  const pack = {
+    bookversoRecovery: 1,
+    destination: "Leitor@Example.org",
+    library: [{ id: 1, title: "Livro" }],
+  };
+  assert.throws(() => m.importForAccount(pack, null), /privado/);
+  assert.throws(() => m.importForAccount(pack, { uid: "b", email: "outro@example.org" }), /destino/);
+  assert.equal(m.importForAccount(pack, target).books.length, 1);
+  assert.equal(m.importForAccount(pack.library, null).books.length, 1);
+});
+test("repetir uma importação preserva releituras, progresso, notas e meses alterados", () => {
+  const old = m.readLibrary([
+    {
+      id: "a",
+      title: "Mar",
+      author: "B",
+      currentPage: 32,
+      status: "lendo",
+      notes: "lembrete",
+      plannedYear: 2027,
+      plannedMonth: 4,
+    },
+    { id: 6, title: "Outra obra" },
+  ]);
+  const pack = m.readLibrary([
+    { id: 1, title: "Mar", author: "B", plannedYear: 2027, plannedMonth: 3 },
+    { id: 2, title: "Mar", author: "B", status: "lido", finishedAt: "2020-01-11", plannedYear: 2027 },
+    { id: 6, title: "Colisão", author: "B" },
+  ]);
+  const result = m.mergeLibrary(old, pack);
+  assert.equal(result.books.length, 4);
+  assert.equal(result.books[0].notes, "lembrete");
+  assert.equal(result.books[0].currentPage, 32);
+  assert.equal(result.plans[0].items.length, 2);
+  assert.equal(result.plans[0].items[0].month, 4);
+  assert.deepEqual(m.mergeLibrary(result, pack), result);
+});

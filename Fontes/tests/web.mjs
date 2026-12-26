@@ -70,9 +70,9 @@ const open = async (cloud = false) => {
   await page.waitForSelector(".spot");
   return page;
 };
-async function importBooks(p) {
+async function importBooks(p, payload = file) {
   await button(p, "import");
-  await p.setInputFiles("#import-file", file);
+  await p.setInputFiles("#import-file", payload);
   await p.waitForSelector("#confirm");
   await submit(p);
   await p.waitForSelector(".stats", { timeout: 30000 });
@@ -173,7 +173,17 @@ try {
     await field(a, "password", password);
     await submit(a);
     await a.waitForSelector("footer:has-text('Estante da conta')");
-    await importBooks(a);
+    const targeted = (destination) => ({
+      ...file,
+      buffer: Buffer.from(
+        JSON.stringify({ bookversoRecovery: 1, destination, library: JSON.parse(fixture) }),
+      ),
+    });
+    await button(a, "import");
+    await a.setInputFiles("#import-file", targeted("outra@example.org"));
+    await a.waitForSelector(".alert:has-text('destino')");
+    await a.keyboard.press("Escape");
+    await importBooks(a, targeted(email));
     await a.reload();
     await a.waitForSelector(".stats", { timeout: 20000 });
     assert.match(await a.locator(".spot h1").textContent(), /Havia Gigantes/);

@@ -1,0 +1,11 @@
+# Dados pessoais e cópias de segurança nunca fazem parte do site.
+**/PRIVADO/
+**/data/books.json
+**/*PRIVADO*.json
+**/bookverso-*.json
+**/Bookverso-*.json
+*.zip
+node_modules/
+.firebase/
+*.log
+.env*

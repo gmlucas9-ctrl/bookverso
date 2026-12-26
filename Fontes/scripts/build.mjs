@@ -34,6 +34,9 @@ const files = (await readdir("public", { recursive: true, withFileTypes: true })
   .filter((x) => x.isFile() && !["sw.js", ".nojekyll"].includes(x.name))
   .map((x) => (x.parentPath + "/" + x.name).replaceAll("\\", "/").replace(/^public\//, ""))
   .sort();
+if (files.some((file) => /(^|\/)privado\/|(^|\/)books\.json$|bookverso-.*\.json$|\.zip$/i.test(file))) {
+  throw new Error("Remova os dados pessoais e backups da pasta pública antes de compilar.");
+}
 const source = await readFile("scripts/sw-template.js", "utf8");
 const hash = createHash("sha256").update(source);
 for (const f of files) hash.update(f).update(await readFile("public/" + f));

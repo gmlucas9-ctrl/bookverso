@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = "bookverso:" + new URL(scope).pathname + ":";
-const cacheName=prefix+"9978bc553b20";
+const cacheName=prefix+"96dfe95cb052";
 const files=[
   "app.js",
   "assets/brand.svg",

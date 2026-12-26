@@ -252,9 +252,14 @@ function route() {
     view = "comunidade";
     postType = "recomendacao";
   }
-  if (hash === "conta") {
+  if (hash === "conta" || hash === "restaurar") {
     view = "estante";
-    openProfile();
+    if (authReady && !loading) {
+      if (hash === "conta") openProfile();
+      else if (user && remote) importDialog();
+      else if (user) openProfile();
+      else openAuth("login");
+    }
   }
   render();
   scrollTo(0, 0);
@@ -328,17 +333,25 @@ async function accountMode(refresh = false) {
 }
 function onAuth(newUser) {
   const previous = user;
+  // A primeira resposta do Firebase pode chegar depois que a tela já foi desenhada.
   user = newUser;
   authReady = true;
   if (!newUser && !previous) {
     header();
+    if (!dialog.open && location.hash === "#restaurar") openAuth("login");
+    if (!dialog.open && location.hash === "#conta") openProfile();
     return;
   }
   close();
   posts = [];
   selectedPlan = "";
-  if (user) accountMode();
-  else localMode();
+  if (user) {
+    accountMode().then(() => {
+      if (user?.uid !== newUser.uid || !remote || cloudError || loading || dialog.open) return;
+      if (location.hash === "#conta") openProfile();
+      if (location.hash === "#restaurar") importDialog();
+    });
+  } else localMode();
 }
 function openProfile() {
   modal("Dados e conta", F.profile(user, remote, local));
@@ -425,24 +438,57 @@ function importDialog() {
   try {
     legacy = Boolean(localStorage.getItem("bookverso-books"));
   } catch {}
+  const destination = remote ? user.email : "Somente neste navegador";
   modal(
     "Importar estante",
-    `<div class="stack"><p>Escolha o JSON original ou uma cópia exportada pelo Bookverso. Você vai conferir os totais antes de importar.</p><label>Arquivo da estante<input id="import-file" type="file" accept=".json,application/json"></label>
- ${legacy ? action("legacy", "Recuperar versão anterior neste navegador", "History") : ""}${note("Destino · " + accountLabel())}<p class="alert" role="alert" hidden></p></div>`,
+    '<div class="stack">' +
+      note("Destino · " + destination, remote ? "Cloud" : "HardDrive") +
+      (!remote
+        ? "<p>Para acessar suas leituras em outros dispositivos, use a estante da conta.</p>" +
+          (user
+            ? action("toggle-storage", "Usar estante da conta", "Cloud")
+            : action("auth", "Entrar na conta", "LogIn", "soft", "login"))
+        : "") +
+      '<label>Arquivo JSON do Bookverso<input id="import-file" type="file" accept=".json,application/json"></label>' +
+      (legacy ? action("legacy", "Recuperar versão anterior neste navegador", "History") : "") +
+      '<p class="alert" role="alert" hidden></p></div>',
   );
 }
 function previewImport(incoming) {
+  const source = lib,
+    activeSession = session,
+    accountId = user?.uid;
   const next = M.mergeLibrary(lib, incoming);
-  const count = next.books.length - lib.books.length,
-    n = next.plans.length - lib.plans.length;
-  M.check(count || n, "Nenhum livro ou plano novo encontrado.");
+  const count = next.books.length - lib.books.length;
+  const preserved = incoming.books.length - count;
+  const newPlans = next.plans.length - lib.plans.length;
+  const planned = (library) => library.plans.reduce((sum, p) => sum + p.items.length, 0);
+  const assigned = planned(next) - planned(lib);
+  M.check(
+    count || newPlans || assigned,
+    "A estante já contém os livros e planos deste arquivo. Nenhuma alteração foi feita.",
+  );
+  const destination = remote ? "Conta de " + user.email : "Somente neste navegador";
+  const details = [
+    destination,
+    "Novos livros: " + count,
+    "Leituras já cadastradas: " + preserved,
+    "Novos planos: " + newPlans,
+    "Novas leituras planejadas: " + assigned,
+  ];
   confirmAction(
     "Confirmar importação",
-    `${accountLabel()} · ${numberBooks(count)} e ${n} ${n === 1 ? "plano" : "planos"} serão adicionados. Itens já registrados com o mesmo identificador, título e autor serão mantidos.${remote ? " Suas anotações também serão enviadas para sua conta." : ""}`,
+    details.join(" · ") +
+      ". Os dados existentes serão preservados." +
+      (remote ? " As anotações dos novos livros serão gravadas na conta." : ""),
     "Importar",
     async () => {
+      M.check(
+        activeSession === session && accountId === user?.uid && lib === source,
+        "O destino mudou. Selecione o arquivo novamente.",
+      );
       resetFilters();
-      await save(next, "Importação concluída.");
+      await save(next, "Importação concluída. " + numberBooks(count) + " na nova importação.");
     },
   );
 }
@@ -938,8 +984,12 @@ document.addEventListener("change", async (e) => {
       if (!file) return;
       try {
         M.check(file.size <= 10000000, "Selecione um JSON de até 10 MB.");
-        const imported = M.readLibrary(JSON.parse(await file.text()));
-        if (el.isConnected && dialog.open) previewImport(imported);
+        const selectedSession = session;
+        const data = JSON.parse(await file.text());
+        if (!el.isConnected || !dialog.open || selectedSession !== session || el.files[0] !== file)
+          return;
+        const imported = M.importForAccount(data, remote ? user : null);
+        previewImport(imported);
       } catch (err) {
         el.value = "";
         showError(
